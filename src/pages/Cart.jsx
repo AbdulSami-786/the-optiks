@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 import { Trash2 } from "lucide-react";
 import { STORE_CONFIG } from "../config";
-import { formatPrice } from "../utils";
+import { productImages, productUrl } from "../catalog";
+import { describeOptions, formatPrice } from "../utils";
 import { useCart } from "../context/CartContext";
 import usePageMeta from "../hooks/usePageMeta";
 import EmptyState from "../components/EmptyState";
@@ -17,7 +18,7 @@ export default function Cart() {
       <div className="container page">
         <EmptyState
           title="Your cart is empty"
-          text="Add a frame you like and it will show up here."
+          text="Add something you like and it will show up here."
           to="/products"
           cta="Shop products"
         />
@@ -36,27 +37,28 @@ export default function Cart() {
 
       <div className="cart-layout">
         <ul className="cart-list">
-          {lines.map(({ product, quantity }) => (
-            <li key={product.id} className="cart-line">
-              <Link to={`/product/${product.id}`} className="cart-thumb">
-                <Img src={product.image} alt={`${product.name} ${product.category}`} />
+          {lines.map(({ key, product, quantity, options }) => (
+            <li key={key} className="cart-line">
+              <Link to={productUrl(product)} className="cart-thumb">
+                <Img src={productImages(product)[0]} sizes="120px" alt={`${product.name} ${product.category}`} />
               </Link>
               <div className="cart-info">
                 <p className="muted">{product.category}</p>
                 <h2>
-                  <Link to={`/product/${product.id}`}>{product.name}</Link>
+                  <Link to={productUrl(product)}>{product.name}</Link>
                 </h2>
+                {describeOptions(product, options) && <p className="line-options">{describeOptions(product, options)}</p>}
                 <p className="muted">{formatPrice(product.price)} each</p>
                 <div className="cart-controls">
                   <QtyControl
                     value={quantity}
-                    onChange={(v) => setQuantity(product.id, v)}
+                    onChange={(v) => setQuantity(key, v)}
                     label={`Quantity for ${product.name}`}
                   />
                   <button
                     type="button"
                     className="link-btn"
-                    onClick={() => removeItem(product.id)}
+                    onClick={() => removeItem(key)}
                     aria-label={`Remove ${product.name}`}
                   >
                     <Trash2 size={16} aria-hidden="true" /> Remove

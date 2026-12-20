@@ -3,7 +3,8 @@ import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { STORE_CONFIG } from "./src/config.js";
-import products from "./src/data/products.js";
+import products from "./src/data/index.js";
+import { lensCollections, productUrl, LENS_CATEGORY } from "./src/catalog.js";
 
 function sitemapPlugin() {
   let siteUrl = "";
@@ -31,9 +32,11 @@ function sitemapPlugin() {
       }
 
       const paths = new Set(["/", "/products", "/about", "/contact"]);
-      products.forEach((product) => paths.add(`/product/${product.id}`));
-      const categories = [...new Set(products.map((product) => product.category))];
-      const genders = [...new Set(products.map((product) => product.gender))];
+      products.forEach((product) => paths.add(productUrl(product)));
+      lensCollections.forEach((collection) => paths.add(collection.url));
+      const frames = products.filter((product) => product.category !== LENS_CATEGORY);
+      const categories = [...new Set(frames.map((product) => product.category))];
+      const genders = [...new Set(frames.map((product) => product.gender))];
       categories.forEach((category) => {
         paths.add(`/products?${new URLSearchParams({ category })}`);
         genders
@@ -71,7 +74,7 @@ function excludeOptimizedImageSourcesPlugin() {
       const imagesDir = resolve(outputDir, "images");
       const entries = await readdir(imagesDir, { withFileTypes: true });
       const originals = entries.filter(
-        ({ name }) => /^img.*\.png$/i.test(name) || ["banner.png", "shop3.png"].includes(name),
+        ({ name }) => /^img.*\.png$/i.test(name) || ["banner.png", "shop3.png", "men-eye.png", "shop 1.jfif", "shop3.jpg", "woman-eye.jfif", "logo.png"].includes(name),
       );
       await Promise.all(originals.map(({ name }) => unlink(resolve(imagesDir, name))));
     },
@@ -79,5 +82,13 @@ function excludeOptimizedImageSourcesPlugin() {
 }
 
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      output: {
+        // Libraries change rarely: a separate file stays cached between deployments
+        manualChunks: (id) => (/node_modules.(react|react-dom|react-router|react-router-dom|scheduler|@remix-run)./.test(id) ? "vendor" : undefined),
+      },
+    },
+  },
   plugins: [react(), sitemapPlugin(), excludeOptimizedImageSourcesPlugin()],
 });

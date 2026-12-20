@@ -7,7 +7,7 @@ import { whatsappSupportUrl } from "../services/orderService";
 
 export default function Footer() {
   const categories = useMemo(getCategories, []);
-  const genders = useMemo(getGenders, []);
+  const genders = useMemo(() => getGenders(), []);
   const ext = { target: "_blank", rel: "noopener noreferrer" };
   const socialLinks = [
     { label: "Instagram", href: STORE_CONFIG.instagram },

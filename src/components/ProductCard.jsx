@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Check, ShoppingBag } from "lucide-react";
 import Img from "./Img";
 import { useCart } from "../context/CartContext";
+import { isLens, productImages, productUrl } from "../catalog";
 import { formatPrice } from "../utils";
 
 export default function ProductCard({ product }) {
@@ -18,22 +19,29 @@ export default function ProductCard({ product }) {
     timer.current = setTimeout(() => setAdded(false), 1800);
   };
 
-  const hover = product.images?.[1]; // optional second photo, shown on hover
+  const [main, hover] = productImages(product); // optional second photo, shown on hover
+  const url = productUrl(product);
+  const lens = isLens(product);
 
   return (
     <article className="card">
-      <Link to={`/product/${product.id}`} className="card-media" tabIndex={-1} aria-hidden="true">
-        <Img src={product.image} alt="" className="card-img" />
-        {hover && <Img src={hover} alt="" className="card-img card-img-alt" />}
+      <Link to={url} className={lens ? "card-media card-media-lens" : "card-media"} tabIndex={-1} aria-hidden="true">
+        <Img src={main} sizes="(max-width: 640px) 50vw, 320px" alt="" className="card-img" />
+        {hover && <Img src={hover} sizes="(max-width: 640px) 50vw, 320px" alt="" className="card-img card-img-alt" />}
         {!product.available && <span className="tag">Sold out</span>}
       </Link>
       <div className="card-body">
-        <p className="card-cat">{product.category}</p>
+        <p className="card-cat">{lens ? [product.brand, product.duration].filter(Boolean).join(" · ") : product.category}</p>
         <h3 className="card-name">
-          <Link to={`/product/${product.id}`}>{product.name}</Link>
+          <Link to={url}>{product.name}</Link>
         </h3>
         <p className="card-price">{formatPrice(product.price)}</p>
       </div>
+      {lens ? (
+        <Link to={url} className="btn btn-sm card-add" aria-label={`Choose power for ${product.name}`}>
+          Choose power
+        </Link>
+      ) : (
       <button
         type="button"
         className={added ? "btn btn-sm card-add is-added" : "btn btn-sm card-add"}
@@ -47,6 +55,7 @@ export default function ProductCard({ product }) {
           {added ? `${product.name} added to cart` : ""}
         </span>
       </button>
+      )}
     </article>
   );
 }

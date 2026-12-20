@@ -1,9 +1,20 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
 import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server.js";
 import { createServer } from "vite";
+
+// Windows can start us as "c:" while Vite resolves "C:", which loads React twice and
+// breaks rendering. Restart once with the canonical drive letter.
+if (/^[a-z]:/.test(process.cwd())) {
+  const upper = (path) => path[0].toUpperCase() + path.slice(1);
+  const script = upper(fileURLToPath(import.meta.url));
+  const { status } = spawnSync(process.execPath, [script], { cwd: upper(process.cwd()), stdio: "inherit" });
+  process.exit(status ?? 1);
+}
 
 const outputDir = resolve(process.cwd(), "dist");
 const indexPath = resolve(outputDir, "index.html");
@@ -11,6 +22,7 @@ const indexTemplate = await readFile(indexPath, "utf8");
 const vite = await createServer({
   server: { middlewareMode: true },
   appType: "custom",
+  optimizeDeps: { noDiscovery: true, include: [] },
 });
 
 const escapeHtml = (value) =>
@@ -30,7 +42,7 @@ function renderDocument(metadata, markup, hydrate = true, preloadHero = false) {
     `<title>${escapeHtml(metadata.title)}</title>`
   );
   if (!preloadHero) {
-    html = html.replace(/<link\s+rel="preload"\s+as="image"\s+href="\/images\/banner\.jpg"\s+fetchpriority="high"\s*\/?>/i, "");
+    html = html.replace(/<link\s+rel="preload"\s+as="image"\s+href="[^"]*"[^>]*fetchpriority="high"\s*\/?>\s*/gi, "");
   }
   html = replaceMeta(html, "name", "description", metadata.description);
   html = replaceMeta(html, "name", "robots", metadata.robots);
@@ -57,11 +69,11 @@ function renderDocument(metadata, markup, hydrate = true, preloadHero = false) {
 }
 
 try {
-  const [{ default: App }, { PageMetaContext }, { default: products }] = await Promise.all([
-    vite.ssrLoadModule("/src/App.jsx"),
-    vite.ssrLoadModule("/src/hooks/usePageMeta.js"),
-    vite.ssrLoadModule("/src/data/products.js"),
-  ]);
+  // One at a time: loading modules that share imports in parallel can hand back half-initialised ones
+  const { default: products } = await vite.ssrLoadModule("/src/data/index.js");
+  const { lensCollections, productUrl } = await vite.ssrLoadModule("/src/catalog.js");
+  const { PageMetaContext } = await vite.ssrLoadModule("/src/hooks/usePageMeta.js");
+  const { default: App } = await vite.ssrLoadModule("/src/App.jsx");
   const routes = [
     { location: "/", output: "index.html" },
     { location: "/products", output: "products/index.html" },
@@ -70,9 +82,10 @@ try {
     { location: "/cart", output: "cart/index.html" },
     { location: "/checkout", output: "checkout/index.html" },
     ...products.map((product) => ({
-      location: `/product/${product.id}`,
-      output: `product/${product.id}/index.html`,
+      location: productUrl(product),
+      output: `${productUrl(product).slice(1)}/index.html`,
     })),
+    ...lensCollections.map(({ url }) => ({ location: url, output: `${url.slice(1)}/index.html` })),
   ];
 
   for (const route of routes) {

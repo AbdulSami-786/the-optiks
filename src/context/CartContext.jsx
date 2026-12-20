@@ -1,10 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { MAX_QTY, calcTotals, getProduct } from "../utils";
 
-// Cart lives in localStorage and stores ONLY { id, quantity }.
-// Names and prices always come from products.js.
+// Cart lives in localStorage and stores ONLY { id, quantity, options? }.
+// Names and prices always come from the product data. `options` holds lens powers.
 const CART_KEY = "cart";
 const clampQty = (q) => Math.min(MAX_QTY, Math.max(1, Math.floor(Number(q)) || 1));
+const cleanOptions = (o) => {
+  const text = (v) => (typeof v === "string" ? v.slice(0, 40) : "");
+  const options = { right: text(o?.right), left: text(o?.left) };
+  return options.right || options.left ? options : undefined;
+};
+const lineKey = (l) => (l.options ? `${l.id}|${l.options.right}|${l.options.left}` : String(l.id));
+const makeLine = (id, quantity, options) => {
+  const clean = cleanOptions(options);
+  return { id, quantity: clampQty(quantity), ...(clean && { options: clean }) };
+};
 
 function loadCart() {
   try {
@@ -12,7 +22,7 @@ function loadCart() {
     if (!Array.isArray(raw)) return [];
     return raw
       .filter((l) => l && Number.isInteger(l.id) && Number(l.quantity) > 0)
-      .map((l) => ({ id: l.id, quantity: clampQty(l.quantity) }));
+      .map((l) => makeLine(l.id, l.quantity, l.options));
   } catch {
     return [];
   }
@@ -49,25 +59,27 @@ export function CartProvider({ children }) {
   const lines = useMemo(
     () =>
       cart
-        .map((l) => ({ product: getProduct(l.id), quantity: l.quantity }))
+        .map((l) => ({ key: lineKey(l), product: getProduct(l.id), quantity: l.quantity, options: l.options }))
         .filter((l) => l.product && l.product.available),
     [cart]
   );
   const count = useMemo(() => lines.reduce((s, l) => s + l.quantity, 0), [lines]);
   const totals = useMemo(() => calcTotals(lines), [lines]);
 
-  const addItem = useCallback((id, qty = 1) => {
+  const addItem = useCallback((id, qty = 1, options) => {
+    const line = makeLine(id, qty, options);
+    const key = lineKey(line);
     setCart((c) =>
-      c.some((l) => l.id === id)
-        ? c.map((l) => (l.id === id ? { ...l, quantity: clampQty(l.quantity + qty) } : l))
-        : [...c, { id, quantity: clampQty(qty) }]
+      c.some((l) => lineKey(l) === key)
+        ? c.map((l) => (lineKey(l) === key ? { ...l, quantity: clampQty(l.quantity + line.quantity) } : l))
+        : [...c, line]
     );
   }, []);
   const setQuantity = useCallback(
-    (id, qty) => setCart((c) => c.map((l) => (l.id === id ? { ...l, quantity: clampQty(qty) } : l))),
+    (key, qty) => setCart((c) => c.map((l) => (lineKey(l) === key ? { ...l, quantity: clampQty(qty) } : l))),
     []
   );
-  const removeItem = useCallback((id) => setCart((c) => c.filter((l) => l.id !== id)), []);
+  const removeItem = useCallback((key) => setCart((c) => c.filter((l) => lineKey(l) !== key)), []);
   const clearCart = useCallback(() => setCart([]), []);
 
   const value = useMemo(

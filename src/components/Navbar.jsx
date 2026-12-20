@@ -5,7 +5,7 @@ import Logo from "./Logo";
 import Img from "./Img";
 import { useCart } from "../context/CartContext";
 import { STORE_CONFIG } from "../config";
-import { categoryUrl, genderUrl, getCategories, getGenders, queryProducts } from "../catalog";
+import { categoryUrl, genderUrl, getCategories, getGenders, productImages, productUrl, queryProducts } from "../catalog";
 import { formatPrice } from "../utils";
 
 const SEARCH_RESULTS_LIMIT = 6;
@@ -44,9 +44,9 @@ export default function Navbar() {
     requestAnimationFrame(() => searchInputRef.current?.focus());
   };
 
-  const goToProduct = (id) => {
+  const goToProduct = (product) => {
     closeSearch();
-    navigate(`/product/${id}`);
+    navigate(productUrl(product));
   };
 
   useEffect(() => {
@@ -72,7 +72,7 @@ export default function Navbar() {
 
   // Menus are generated from products.js — no hard-coded category list
   const categories = useMemo(getCategories, []);
-  const genders = useMemo(getGenders, []);
+  const genders = useMemo(() => getGenders(), []);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -186,6 +186,9 @@ export default function Navbar() {
                   </Link>
                 </div>
               </div>
+              <NavLink to="/contact-lenses" className={linkClass}>
+                Contact Lenses
+              </NavLink>
               <NavLink to="/about" className={linkClass}>
                 About
               </NavLink>
@@ -236,9 +239,9 @@ export default function Navbar() {
                         <ul className="search-results">
                           {results.map((p) => (
                             <li key={p.id}>
-                              <button type="button" className="search-result" onClick={() => goToProduct(p.id)}>
+                              <button type="button" className="search-result" onClick={() => goToProduct(p)}>
                                 <span className="search-result-media">
-                                  <Img src={p.image} alt="" />
+                                  <Img src={productImages(p)[0]} alt="" sizes="52px" />
                                 </span>
                                 <span className="search-result-info">
                                   <span className="search-result-name">{p.name}</span>
@@ -308,6 +311,9 @@ export default function Navbar() {
               </li>
             ))}
           </ul>
+          <Link to="/contact-lenses" className="m-link">
+            Contact Lenses
+          </Link>
           <Link to="/about" className="m-link">
             About
           </Link>

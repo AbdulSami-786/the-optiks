@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, RefreshCw, ShieldCheck, Truck } from "lucide-react";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Check, PackageCheck, RefreshCw, ShieldCheck, Truck } from "lucide-react";
 import { STORE_CONFIG } from "../config";
-import { MAX_QTY, formatPrice, getProduct } from "../utils";
-import { categoryUrl, getRelated } from "../catalog";
+import { MAX_QTY, formatPrice, getProduct, parsePower } from "../utils";
+import { buildStockWhatsAppUrl } from "../services/orderService";
+import { categoryUrl, getRelated, isLens, productImages, productUrl } from "../catalog";
 import { useCart } from "../context/CartContext";
 import usePageMeta from "../hooks/usePageMeta";
 import Img from "../components/Img";
+import LensPower from "../components/LensPower";
 import ProductCard from "../components/ProductCard";
 import QtyControl from "../components/QtyControl";
 import SectionTitle from "../components/SectionTitle";
@@ -15,10 +17,13 @@ import NotFound from "./NotFound";
 
 export default function ProductPage() {
   const { id } = useParams();
-  return <ProductDetail key={id} id={id} />;
+  const product = getProduct(id);
+  // /product/1001 also works for lenses, but the readable address is the real one
+  if (product?.slug && id !== product.slug) return <Navigate to={productUrl(product)} replace />;
+  return <ProductDetail key={id} product={product} />;
 }
 
-function ProductDetail({ id }) {
+function ProductDetail({ product }) {
   const navigate = useNavigate();
   const { addItem } = useCart();
   const [qty, setQty] = useState(1);
@@ -26,9 +31,12 @@ function ProductDetail({ id }) {
   const [imgIndex, setImgIndex] = useState(0);
   const timer = useRef(null);
 
-  const product = /^\d+$/.test(id) ? getProduct(id) : undefined;
+  const lens = Boolean(product && isLens(product));
+  const [rxMode, setRxMode] = useState("enter");
+  const [rx, setRx] = useState({ right: "", left: "" });
+  const [rxErrors, setRxErrors] = useState({});
   const related = useMemo(() => (product ? getRelated(product, 4) : []), [product]);
-  const gallery = product?.images?.length ? product.images : product ? [product.image] : [];
+  const gallery = product ? productImages(product) : [];
   const siteUrl = (import.meta.env.VITE_SITE_URL || STORE_CONFIG.siteUrl).replace(/\/+$/, "");
   const productSchema = product
     ? [
@@ -37,14 +45,18 @@ function ProductDetail({ id }) {
           "@type": "Product",
           name: product.name,
           description: product.description,
+          ...(product.brand && { brand: { "@type": "Brand", name: product.brand } }),
           sku: product.model || String(product.id),
           image: gallery.map((src) => new URL(src, `${siteUrl}/`).href),
           offers: {
             "@type": "Offer",
             price: Number(product.price),
             priceCurrency: STORE_CONFIG.currency,
-            availability: `https://schema.org/${product.available ? "InStock" : "OutOfStock"}`,
-            url: new URL(`/product/${product.id}`, `${siteUrl}/`).href,
+            // Stock we have not counted is never advertised as in stock
+            ...(product.inventory !== "unverified" && {
+              availability: `https://schema.org/${product.available ? "InStock" : "OutOfStock"}`,
+            }),
+            url: new URL(productUrl(product), `${siteUrl}/`).href,
           },
         },
         {
@@ -58,7 +70,7 @@ function ProductDetail({ id }) {
               name: product.category,
               item: new URL(categoryUrl(product.category), `${siteUrl}/`).href,
             },
-            { "@type": "ListItem", position: 3, name: product.name, item: new URL(`/product/${product.id}`, `${siteUrl}/`).href },
+            { "@type": "ListItem", position: 3, name: product.name, item: new URL(productUrl(product), `${siteUrl}/`).href },
           ],
         },
       ]
@@ -79,22 +91,54 @@ function ProductDetail({ id }) {
   if (!product) return <NotFound product manageMeta={false} />;
   const unavailable = !product.available;
 
+  // Returns the checked lens powers, or null (and shows the problem) when they need fixing
+  const readPowers = () => {
+    if (!lens || rxMode === "later") return {};
+    const right = parsePower(rx.right, product);
+    const left = parsePower(rx.left, product);
+    const errors = { right: right.error, left: left.error };
+    if (!errors.right && !errors.left && !right.value && !left.value)
+      errors.right = "Enter your power, or choose to confirm it later.";
+    setRxErrors(errors);
+    const bad = errors.right ? "right" : errors.left ? "left" : "";
+    if (bad) document.getElementById(`rx-${bad}`)?.focus();
+    return bad ? null : { right: right.value, left: left.value };
+  };
   const handleAdd = () => {
-    addItem(product.id, qty);
+    const options = readPowers();
+    if (!options) return;
+    addItem(product.id, qty, options);
     setAdded(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setAdded(false), 4000);
   };
   const handlePlaceOrder = () => {
-    addItem(product.id, qty);
+    const options = readPowers();
+    if (!options) return;
+    addItem(product.id, qty, options);
     navigate("/checkout");
   };
 
-  const details = [
-    ["Category", product.category],
-    ["Gender", product.gender],
-    ...(product.size ? [["Size", product.size]] : []),
-  ];
+  const details = (
+    lens
+      ? [
+          ["Brand", product.brand],
+          ["Type", [product.productType, product.focalType].filter(Boolean).join(", ")],
+          ["Colour", product.colors.join(", ")],
+          ["Replacement", product.duration || "Follow the schedule on the box"],
+          ["Pack", product.pack || "Ask us for the pack size"],
+          ["Material", product.specs.material],
+          ["Water content", product.specs.waterContent],
+          ["Base curve", product.specs.baseCurve],
+          ["Diameter", product.specs.diameter],
+          ["Power range", product.powerRange],
+        ]
+      : [
+          ["Category", product.category],
+          ["Gender", product.gender],
+          ["Size", product.size],
+        ]
+  ).filter(([, v]) => v);
 
   return (
     <div className="container page">
@@ -122,7 +166,7 @@ function ProductDetail({ id }) {
                     aria-pressed={i === imgIndex}
                     onClick={() => setImgIndex(i)}
                   >
-                    <Img src={src} alt="" />
+                    <Img src={src} alt="" sizes="76px" />
                   </button>
                 </li>
               ))}
@@ -131,7 +175,7 @@ function ProductDetail({ id }) {
         </div>
 
         <div className="pd-info">
-          <p className="pd-cat">{product.category}</p>
+          <p className="pd-cat">{lens ? product.brand : product.category}</p>
           <h1>{product.name}</h1>
           <p className="pd-price">{formatPrice(product.price)}</p>
           <p className="pd-desc">{product.description}</p>
@@ -140,6 +184,25 @@ function ProductDetail({ id }) {
             <p className="notice">This product is currently unavailable.</p>
           ) : (
             <>
+              {product.inventory === "unverified" && (
+                <p className="notice">
+                  We confirm stock with you before dispatch.{" "}
+                  <a href={buildStockWhatsAppUrl(product)} target="_blank" rel="noopener noreferrer">Ask if it is available</a>
+                </p>
+              )}
+              {lens && (
+                <LensPower
+                  product={product}
+                  mode={rxMode}
+                  onMode={setRxMode}
+                  values={rx}
+                  errors={rxErrors}
+                  onChange={(key, value) => {
+                    setRx((v) => ({ ...v, [key]: value }));
+                    setRxErrors({});
+                  }}
+                />
+              )}
               <div className="pd-qty">
                 <span>Quantity</span>
                 <QtyControl value={qty} onChange={(v) => setQty(Math.min(MAX_QTY, Math.max(1, v)))} label="Quantity" />
@@ -166,12 +229,18 @@ function ProductDetail({ id }) {
 
           <ul className="pd-perks">
             <li><Truck size={20} strokeWidth={1.4} aria-hidden="true" /> Delivery across Pakistan</li>
-            <li><RefreshCw size={20} strokeWidth={1.4} aria-hidden="true" /> Easy exchange</li>
-            <li><ShieldCheck size={20} strokeWidth={1.4} aria-hidden="true" /> Quality checked before dispatch</li>
+            {lens ? (
+              <li><PackageCheck size={20} strokeWidth={1.4} aria-hidden="true" /> Power and pack confirmed before dispatch</li>
+            ) : (
+              <>
+                <li><RefreshCw size={20} strokeWidth={1.4} aria-hidden="true" /> Easy exchange</li>
+                <li><ShieldCheck size={20} strokeWidth={1.4} aria-hidden="true" /> Quality checked before dispatch</li>
+              </>
+            )}
           </ul>
 
           <details className="acc" open>
-            <summary>Frame details</summary>
+            <summary>{lens ? "Lens details" : "Frame details"}</summary>
             <dl className="pd-details">
               {details.map(([k, v]) => (
                 <div key={k}>
@@ -181,11 +250,22 @@ function ProductDetail({ id }) {
               ))}
             </dl>
           </details>
+          {lens && (
+            <details className="acc">
+              <summary>Wear them safely</summary>
+              <p>
+                Contact lenses must be fitted by an eye-care professional, even when they have no power. Wash your hands
+                first, never share lenses, replace them on schedule, and remove them and seek advice if your eyes become
+                red or sore.
+              </p>
+            </details>
+          )}
           <details className="acc">
-            <summary>Delivery and exchange</summary>
+            <summary>{lens ? "Delivery" : "Delivery and exchange"}</summary>
             <p>
-              We deliver across Pakistan. Standard delivery is {formatPrice(STORE_CONFIG.deliveryFee)}. If the frame does not suit you, message us on WhatsApp
-              and we will help with an exchange.
+              We deliver across Pakistan. Standard delivery is {formatPrice(STORE_CONFIG.deliveryFee)}. {lens
+                ? "Our team contacts you to confirm your order before it is sent."
+                : "If the frame does not suit you, message us on WhatsApp and we will help with an exchange."}
             </p>
           </details>
         </div>

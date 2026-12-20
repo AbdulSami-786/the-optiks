@@ -1,4 +1,4 @@
-# Noor Optics — Premium Eyewear Store (Vite + React)
+# The Optiks — Eyewear Store (Vite + React)
 
 ## Run
 ```bash
@@ -43,6 +43,20 @@ Sunglasses: { images: { Men: "/images/my-photo.jpg", Women: "/images/other.jpg" 
 Filters, categories, product page, cart, checkout and WhatsApp message all update automatically.
 Categories/genders shown in the filter chips are generated from this file.
 Replacing the fake images later = just overwrite the files with the same names.
+
+## Contact lenses
+Lenses are generated, not typed by hand. After any change below run `npm run lenses:import`.
+
+- **Which lenses show, and in what order:** `data/contact-lenses/published.json`. The other lenses
+  from the source list are kept in `source-snapshot.json` and can be added by their handle.
+- **Photos:** `public/images/lenses/<slug>.jpg` (extra photos: `<slug>-2.jpg`, `<slug>-3.jpg`).
+  `images-needed.csv` gives the file name for every lens that has no photo yet.
+- **Your stock, powers or corrections:** `data/contact-lenses/overrides.json`, for example
+  `{ "visicon": { "inventory": "verified", "powers": ["-1.00", "-1.25"], "pack": "1 vial" } }`.
+  With `powers` filled in, customers pick from a list. Set `"available": false` for sold out.
+- **Price check:** `data/contact-lenses/audit.csv` compares every price with the source.
+
+After adding frame photos, run `npm run images:optimize` to create the small WebP versions.
 
 ## 3. Orders via website or WhatsApp
 
@@ -99,3 +113,10 @@ src/utils.js                 price format + totals (single source)
 src/services/orderService.js website order submission + WhatsApp messages
 apps-script/Code.gs          customer order API Apps Script source
 ```
+
+## Category card photos
+
+Used under the [Unsplash License](https://unsplash.com/license) (free for commercial use, no credit required). Cropped and lightly colour balanced.
+
+- `public/images/category-coloured-lenses.jpg`: Amanda Dalbjörn, https://unsplash.com/photos/cXo3gVtqwug
+- `public/images/category-clear-lenses.jpg`: Ali Shoaee, https://unsplash.com/photos/TfoKG7cp0dw

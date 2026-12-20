@@ -3,7 +3,6 @@ import { STORE_CONFIG } from "../config";
 import { about } from "../data/siteContent";
 import usePageMeta from "../hooks/usePageMeta";
 import Img from "../components/Img";
-import Reveal from "../components/Reveal";
 import SectionTitle from "../components/SectionTitle";
 
 export default function About() {
@@ -52,18 +51,6 @@ export default function About() {
             <p key={p}>{p}</p>
           ))}
         </div>
-      </section>
-
-      <section className="section container" aria-labelledby="values-title">
-        <SectionTitle id="values-title">What we stand for</SectionTitle>
-        <Reveal as="ul" className="values">
-          {about.values.map((v) => (
-            <li key={v.title}>
-              <h3>{v.title}</h3>
-              <p>{v.text}</p>
-            </li>
-          ))}
-        </Reveal>
       </section>
 
       <section className="section section-stone" aria-labelledby="how-title">

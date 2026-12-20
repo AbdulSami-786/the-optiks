@@ -15,5 +15,6 @@ const app = (
 );
 const root = document.getElementById("root");
 
-if (root.hasChildNodes() && root.dataset.hydrate !== "false") hydrateRoot(root, app);
+// Filtered URLs (?category=…) are served the unfiltered static page, so render those fresh
+if (root.hasChildNodes() && !window.location.search && root.dataset.hydrate !== "false") hydrateRoot(root, app);
 else createRoot(root).render(app);

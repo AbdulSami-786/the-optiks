@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, MessageCircle, Truck } from "lucide-react";
 import { STORE_CONFIG } from "../config";
-import { formatPrice } from "../utils";
+import { describeOptions, formatPrice } from "../utils";
+import { productImages } from "../catalog";
 import { ORDER_ERROR_MESSAGE, buildCartWhatsAppUrl, submitOrder } from "../services/orderService";
 import { useCart } from "../context/CartContext";
 import usePageMeta from "../hooks/usePageMeta";
@@ -97,7 +98,7 @@ export default function Checkout() {
       <div className="container page">
         <EmptyState
           title="Your cart is empty"
-          text="Add a frame to your cart before checking out."
+          text="Add a product to your cart before checking out."
           to="/products"
           cta="Shop products"
         />
@@ -214,14 +215,15 @@ export default function Checkout() {
         <aside className="summary" aria-labelledby="co-sum">
           <h2 id="co-sum">Order summary</h2>
           <ul className="co-lines">
-            {lines.map(({ product, quantity }) => (
-              <li key={product.id}>
+            {lines.map(({ key, product, quantity, options }) => (
+              <li key={key}>
                 <div className="co-thumb">
-                  <Img src={product.image} alt="" />
+                  <Img src={productImages(product)[0]} alt="" sizes="64px" />
                   <span className="co-qty" aria-hidden="true">{quantity}</span>
                 </div>
                 <div>
                   <p className="co-name">{product.name}</p>
+                  {describeOptions(product, options) && <p className="line-options">{describeOptions(product, options)}</p>}
                   <p className="muted">Qty: {quantity}</p>
                 </div>
                 <p className="co-price">{formatPrice(product.price * quantity)}</p>

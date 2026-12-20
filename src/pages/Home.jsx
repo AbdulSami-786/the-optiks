@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, MapPin, MessageCircle, RefreshCw, ShieldCheck, Truck } from "lucide-react";
-import products from "../data/products";
+import products from "../data/index.js";
 import { STORE_CONFIG } from "../config";
 import { getCategories, getCategoryGroups, getCategoryInfo, categoryUrl } from "../catalog";
 import { formatPrice } from "../utils";
@@ -21,8 +21,8 @@ const SERVICES = [
 
 export default function Home() {
   usePageMeta(
-    `Eyeglasses Online in Pakistan | ${STORE_CONFIG.name}`,
-    "Shop eyeglass frames from The Optiks. Explore product photos, frame details, PKR prices and delivery across Pakistan."
+    `Eyeglasses and Contact Lenses Online in Pakistan | ${STORE_CONFIG.name}`,
+    "Shop eyeglass frames and contact lenses from The Optiks. Explore product photos, frame details, PKR prices and delivery across Pakistan."
   );
 
   // Everything below is generated from products.js
@@ -62,7 +62,7 @@ export default function Home() {
                 {group.cards.map((c) => (
                   <Link key={c.key} to={c.to} className="cat-card">
                     <div className="cat-card-media">
-                      <Img src={c.image} alt="" />
+                      <Img src={c.image} alt="" sizes="(max-width: 600px) 100vw, 480px" />
                     </div>
                     <span className="cat-tag">{c.label}</span>
                   </Link>
@@ -106,42 +106,12 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ---------- Banner ---------- */}
-      <section className="container section" aria-label="Brand banner">
-        <div className="banner-standalone">
-          <div className="banner-standalone-copy">
-            <p className="eyebrow">The Optiks</p>
-            <h2>Premium frames for everyday style.</h2>
-            <Link className="btn btn-primary" to="/products">Shop collection</Link>
-          </div>
-          <div className="banner-standalone-media">
-            <Img src="/images/banner.jpg" alt="Premium eyewear collection banner" />
-          </div>
-        </div>
-      </section>
-
       {/* ---------- Statement ---------- */}
       <section className="statement container" aria-label="Our promise">
         <p>Frames chosen with care, delivered with confidence.</p>
         <Link to="/about" className="text-link">
           Our story <ArrowRight size={16} aria-hidden="true" />
         </Link>
-      </section>
-
-      {/* ---------- Promo banners ---------- */}
-      <section className="container promo-row" aria-label="Promotions">
-        <div className="promo promo-light">
-          <div className="promo-copy">
-            <h2>Fast, reliable delivery</h2>
-            <p>We deliver across Pakistan with speed, care, and convenience—so your new frames arrive on time, with easy exchange support whenever you need it.</p>
-            <Link className="btn btn-primary" to="/products">
-              Shop now
-            </Link>
-          </div>
-          <div className="promo-media">
-            <Img src={categories[1]?.image || categories[0]?.image} alt="" />
-          </div>
-        </div>
       </section>
 
       {/* ---------- Services ---------- */}

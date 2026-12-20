@@ -1,5 +1,6 @@
 import { STORE_CONFIG } from "../config";
-import { calcTotals, formatPrice } from "../utils";
+import { calcTotals, describeOptions, formatPrice } from "../utils";
+import { isLens, productUrl } from "../catalog";
 
 export const ORDER_ERROR_MESSAGE =
   "Something went wrong while placing your order. Please try again in a moment.";
@@ -99,6 +100,14 @@ function submitToAppsScript(url, payload) {
   return retry(1);
 }
 
+// Lens powers travel inside the product name (and again in the notes) so the
+// existing order sheet records them without any backend change.
+const nameWithOptions = ({ product, options }) => {
+  const details = describeOptions(product, options);
+  return details ? `${product.name} (${details})` : product.name;
+};
+const fullUrl = (product) => new URL(productUrl(product), STORE_CONFIG.siteUrl).href;
+
 export async function submitOrder({ customer, lines }) {
   const url = String(STORE_CONFIG.googleSheetApi || "").trim();
   if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec(?:\?.*)?$/.test(url)) {
@@ -116,14 +125,17 @@ export async function submitOrder({ customer, lines }) {
     whatsapp: (customer.whatsapp || "").trim(),
     address: customer.address.trim(),
     city: customer.city.trim(),
-    notes: (customer.notes || "").trim(),
+    notes: [
+      (customer.notes || "").trim(),
+      ...lines.filter((l) => isLens(l.product)).map((l) => `Lens: ${nameWithOptions(l)} x${l.quantity}`),
+    ].filter(Boolean).join("\n"),
     paymentMethod: PAYMENT_METHOD,
     subtotal,
     deliveryFee: delivery,
     total,
-    items: lines.map(({ product, quantity }) => ({
+    items: lines.map(({ product, quantity, options }) => ({
       productId: product.id,
-      productName: product.name,
+      productName: nameWithOptions({ product, options }),
       quantity,
       price: product.price,
     })),
@@ -139,31 +151,16 @@ export function whatsappSupportUrl() {
   return waUrl("Assalam o Alaikum, I need some help with an order.");
 }
 
-export function buildProductWhatsAppUrl(product, quantity = 1) {
-  const text = [
-    "Assalam o Alaikum,",
-    "",
-    "I would like to order:",
-    "",
-    `Product: ${product.name}`,
-    `Product ID: ${product.id}`,
-    `Price: ${formatPrice(product.price)}`,
-    `Quantity: ${quantity}`,
-    "",
-    "Name:",
-    "Phone:",
-    "Address:",
-    "City:",
-    "",
-    "Please confirm my order.",
-  ].join("\n");
-  return waUrl(text);
+export function buildStockWhatsAppUrl(product) {
+  return waUrl(["Assalam o Alaikum,", "", `Is this available? ${product.name}`, fullUrl(product)].join("\n"));
 }
 
 export function buildCartWhatsAppUrl(lines, customer = {}) {
   const { delivery, total } = calcTotals(lines);
   const items = lines.flatMap((line, index) => [
     `${index + 1}. ${line.product.name} (ID: ${line.product.id})`,
+    ...(describeOptions(line.product, line.options) ? [describeOptions(line.product, line.options)] : []),
+    fullUrl(line.product),
     `Qty: ${line.quantity}`,
     `Price: ${formatPrice(line.product.price)}`,
     "",

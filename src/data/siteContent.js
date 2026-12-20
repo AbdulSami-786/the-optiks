@@ -5,12 +5,6 @@ export const about = {
     "Browse the collection by category and compare frame details, images and prices before choosing a style.",
     "Need help with a product or order? Contact The Optiks by WhatsApp, phone or email, or visit the listed Karachi location.",
   ],
-  values: [
-    { title: "Explore the range", text: "Browse eyewear by category and see product photos and details before ordering." },
-    { title: "Choose your style", text: "Compare frame shapes, colours and available product information." },
-    { title: "Clear delivery fee", text: "Standard delivery across Pakistan costs Rs. 250 per order." },
-    { title: "Help with exchanges", text: "Contact us on WhatsApp if you need help with an exchange." },
-  ],
   steps: [
     { title: "Pick your frame", text: "Browse the collection or message us on WhatsApp and we will suggest styles for your face shape." },
     { title: "Confirm your order", text: "Order on the website or through WhatsApp. Our team calls to confirm the details." },
