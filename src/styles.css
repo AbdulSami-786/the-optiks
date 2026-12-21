@@ -438,10 +438,7 @@ h1, h2, .sec-title, .page-title {
 }
 .chip:hover { border-color: var(--ink); }
 .chip.active { background: var(--ink); border-color: var(--ink); color: #fff; }
-@media (min-width: 900px) {
-  .filters { display: grid; }
-  .filters-toggle { display: none; }
-}
+.filters-done { justify-self: start; margin-top: 4px; }
 .result-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-block: 22px 28px; padding-top: 18px; border-top: 1px solid var(--line); }
 .result-count { color: var(--muted); font-size: 15px; }
 .active-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

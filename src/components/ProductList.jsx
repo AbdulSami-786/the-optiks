@@ -64,9 +64,19 @@ export default function ProductList({ list, q, sort, active, update, onClear, se
 
       <div id="filters" className={filtersOpen ? "filters open" : "filters"}>
         {children}
+        <button
+          type="button"
+          className="btn btn-primary filters-done"
+          onClick={() => {
+            setFiltersOpen(false);
+            document.getElementById("results")?.scrollIntoView({ block: "start" });
+          }}
+        >
+          Show {list.length} {list.length === 1 ? "product" : "products"}
+        </button>
       </div>
 
-      <div className="result-bar">
+      <div className="result-bar" id="results">
         <p className="result-count" aria-live="polite">
           {list.length} {list.length === 1 ? "product" : "products"}
         </p>
